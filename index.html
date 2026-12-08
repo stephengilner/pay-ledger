@@ -278,7 +278,7 @@ body.busy button[type="submit"]{opacity:.6;pointer-events:none}
   let payCurrency = 'USD';
   let confirmId = null;
   let readOnly = false;
-  const HIST_STEP = 10;
+  const HIST_STEP = 6;
   let histLimit = HIST_STEP;
 
   function banner(msg, err){ const b=$('banner'); if(!msg){b.hidden=true;return;} b.textContent=msg; b.className='banner'+(err?' err':''); b.hidden=false; }
