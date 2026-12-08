@@ -125,6 +125,7 @@ details>summary{cursor:pointer;font-family:var(--font-display);font-weight:600;l
 details>summary::-webkit-details-marker{display:none}
 details>summary::after{content:"Show";font-family:var(--font-body);font-size:.8rem;color:var(--accent);font-weight:500}
 details[open]>summary::after{content:"Hide"}
+.hist-more{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;padding:12px 0 2px;font-size:.85rem}
 .empty{padding:18px;text-align:center;color:var(--muted);font-size:.9rem}
 .editing{outline:2px dashed var(--accent);outline-offset:3px}
 @media (max-width:480px){.entry{grid-template-columns:52px 1fr}.entry .amt{grid-column:2;justify-items:start;text-align:left}}
@@ -277,6 +278,8 @@ body.busy button[type="submit"]{opacity:.6;pointer-events:none}
   let payCurrency = 'USD';
   let confirmId = null;
   let readOnly = false;
+  const HIST_STEP = 10;
+  let histLimit = HIST_STEP;
 
   function banner(msg, err){ const b=$('banner'); if(!msg){b.hidden=true;return;} b.textContent=msg; b.className='banner'+(err?' err':''); b.hidden=false; }
 
@@ -311,7 +314,8 @@ body.busy button[type="submit"]{opacity:.6;pointer-events:none}
   function renderHistory(){
     const list=sorted(); let run=0; const bal={};
     for(const e of list){ run += e.kind==='work' ? -(e.amountCents||0) : (e.creditCents||0); bal[e.id]=run; }
-    const shown=list.filter(e=>filter==='all'||e.kind===filter).reverse();
+    const all=list.filter(e=>filter==='all'||e.kind===filter).reverse();
+    const shown=all.slice(0,histLimit);
     const box=$('history');
     if(!shown.length){ box.innerHTML='<div class="empty">'+(entries.length?'Nothing in this filter yet.':'No entries yet. Log today\'s videos above to start.')+'</div>'; return; }
     const groups={};
@@ -337,6 +341,11 @@ body.busy button[type="submit"]{opacity:.6;pointer-events:none}
           '<div class="amt">'+amt+'<span class="bal num">Balance '+usd(bal[e.id])+'</span>'+acts+'</div></div>';
       }
       html+='</div>';
+    }
+    if(all.length>HIST_STEP){
+      html+='<div class="hist-more"><span class="muted">Showing '+shown.length+' of '+all.length+'</span>'+
+        (shown.length<all.length?'<button type="button" class="small" data-act="more">Show more</button>':'')+
+        (histLimit>HIST_STEP?'<button type="button" class="small" data-act="less">Show less</button>':'')+'</div>';
     }
     box.innerHTML=html;
   }
@@ -438,7 +447,9 @@ body.busy button[type="submit"]{opacity:.6;pointer-events:none}
   $('history').addEventListener('click', async ev=>{
     const b=ev.target.closest('button[data-act]'); if(!b) return;
     const id=b.dataset.id, act=b.dataset.act, e=entries.find(x=>x.id===id);
-    if(act==='del'){ confirmId=id; renderHistory(); }
+    if(act==='more'){ histLimit+=HIST_STEP*2; renderHistory(); }
+    else if(act==='less'){ histLimit=HIST_STEP; renderHistory(); $('history').closest('.panel').scrollIntoView({behavior:'smooth',block:'start'}); }
+    else if(act==='del'){ confirmId=id; renderHistory(); }
     else if(act==='del-no'){ confirmId=null; renderHistory(); }
     else if(act==='del-yes'){ confirmId=null; try{ await db.collection('entries').doc(id).delete(); banner('Entry deleted.'); }catch(err){ banner('Could not delete: '+(err.message||err.code),true);} }
     else if(act==='edit' && e){
@@ -457,7 +468,7 @@ body.busy button[type="submit"]{opacity:.6;pointer-events:none}
       }
     }
   });
-  document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ filter=b.dataset.f; document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b)); renderHistory(); });
+  document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ filter=b.dataset.f; histLimit=HIST_STEP; document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b)); renderHistory(); });
 
   // ---------- settings ----------
   $('itemList').addEventListener('click', ev=>{ const b=ev.target.closest('button[data-rm]'); if(!b) return; collectItems(); settings.items.splice(+b.dataset.rm,1); renderItemsForce(); });
